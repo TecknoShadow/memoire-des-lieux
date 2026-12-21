@@ -1,0 +1,218 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Mémoire des lieux</title>
+<meta name="claude:search" content="Application de réalité augmentée qui reconnaît un lieu ou un objet précis (tronc d'arbre, porte, balançoire, panneau) à partir de photos et raconte l'histoire qu'on y a attachée. On enregistre un souvenir avec quelques photos, un texte et un indice, puis on vise le lieu : l'histoire s'ancre dessus et l'ancienne photo se superpose en perspective. Chasse au trésor, géocache visuelle, carnet de souvenirs. Fond vert forêt, accents corail.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600&family=Inter:wght@400;600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#f5f8f3,#0b1911);--ink:light-dark(#11241a,#e8f1ea);--soft:light-dark(#4c6355,#a7bdae);--card:light-dark(#ffffff,#13281c);--line:light-dark(#d5e2d6,#22402e);--forest:#163d29;--forest2:#0e2a1c;--acc:#ff5e7e;--acc-ink:#2a0710}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:Fraunces,Georgia,serif;font-weight:600;line-height:1.08;margin:0}
+.wrap{max-width:1240px;margin:0 auto;padding:0 16px}
+.top{background:var(--forest);color:#eef6ef}
+.top .wrap{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;padding-block:14px}
+.top h1{font-size:clamp(24px,5vw,34px)}
+nav{display:flex;gap:6px}
+nav a{color:#cfe3d4;text-decoration:none;padding:10px 14px;border-radius:999px;font-weight:600;min-height:44px;display:inline-flex;align-items:center;gap:6px}
+nav a[aria-current=page]{background:#eef6ef;color:var(--forest)}
+nav a:focus-visible,.btn:focus-visible,button:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+.count{font-size:13px;background:var(--acc);color:var(--acc-ink);border-radius:999px;padding:0 7px}
+/* Scène de réalité augmentée */
+.stagebg{background:var(--forest2)}
+.stage{position:relative;overflow:hidden;max-width:900px;margin:0 auto;min-height:min(62vh,620px);background:var(--forest2);touch-action:manipulation}
+#cam{display:block;width:100%;height:min(72vh,720px);object-fit:cover}
+#still{display:block;width:100%;height:auto}
+.stage.photo{min-height:0}
+#ghostWrap{position:absolute;inset:0;pointer-events:none}
+#ghost{position:absolute;left:0;top:0;max-width:none;transform-origin:0 0;transition:opacity .25s}
+#quad{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;overflow:visible}
+#poly{fill:none;stroke:var(--acc);stroke-width:2.5;stroke-dasharray:10 7;filter:drop-shadow(0 0 4px #0008)}
+.pin{position:absolute;left:0;top:0;border:0;background:none;padding:0;cursor:pointer;color:inherit;font:inherit}
+.pin .dot{position:absolute;left:-11px;top:-11px;width:22px;height:22px;border-radius:50%;background:var(--acc);box-shadow:0 0 0 6px #ff5e7e55}
+.pin .lab{position:absolute;left:18px;top:-22px;white-space:nowrap;background:#fff;color:#11241a;font-weight:600;padding:8px 12px;border-radius:12px;box-shadow:0 6px 20px #0006;max-width:60vw;overflow:hidden;text-overflow:ellipsis}
+.pin .lab small{display:block;font-weight:400;color:#4c6355;font-size:13px}
+@media (prefers-reduced-motion:no-preference){.pin .dot{animation:pulse 1.6s infinite}@keyframes pulse{50%{box-shadow:0 0 0 14px #ff5e7e22}}}
+.empty{position:absolute;inset:0;display:grid;place-items:center;text-align:center;color:#dcebe0;padding:24px}
+.empty svg{width:min(260px,60vw);height:auto;display:block;margin:0 auto 14px}
+.empty p{margin:0 auto;max-width:34ch}
+.busy{position:absolute;left:50%;top:16px;transform:translateX(-50%);background:#fff;color:#11241a;border-radius:999px;padding:8px 16px;font-weight:600;box-shadow:0 6px 20px #0006}
+.bar{padding-block:16px 28px}
+#status{font-size:17px;font-weight:600;margin:0 0 12px}
+.actions{display:flex;flex-wrap:wrap;gap:10px;margin-bottom:12px}
+.btn{appearance:none;border:2px solid var(--forest);background:transparent;color:var(--ink);font:600 16px Inter,sans-serif;min-height:44px;padding:10px 18px;border-radius:999px;cursor:pointer;display:inline-flex;align-items:center;gap:8px}
+:root:not([data-theme=light]) .btn{border-color:light-dark(var(--forest),#4f8a66)}
+.btn.primary{background:var(--acc);border-color:var(--acc);color:var(--acc-ink)}
+.btn:disabled{opacity:.45;cursor:default}
+.btn.small{min-height:36px;padding:6px 12px;font-size:14px}
+.slider{display:flex;flex-direction:column;gap:4px;margin-bottom:12px;font-weight:600;max-width:420px}
+input[type=range]{width:100%;accent-color:var(--acc);height:36px}
+.note{color:var(--soft);font-size:14px;margin:6px 0}
+details{border-top:1px solid var(--line);padding-top:10px;margin-top:6px}
+summary{cursor:pointer;font-weight:600;min-height:36px}
+.score{display:grid;grid-template-columns:minmax(0,10em) minmax(0,1fr) 7em;gap:10px;align-items:center;font-size:14px;margin:6px 0}
+.score .b{height:10px;background:var(--line);border-radius:6px;overflow:hidden}
+.score .b i{display:block;height:100%;background:var(--forest)}
+.score.ok .b i{background:var(--acc)}
+.score span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+/* Souvenirs */
+.head2{display:flex;justify-content:space-between;align-items:end;gap:12px;flex-wrap:wrap;padding-block:24px 8px}
+.head2 h2{font-size:clamp(28px,5vw,40px)}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,260px),1fr));gap:16px;padding-bottom:32px}
+.mem{background:var(--card);border:1px solid var(--line);border-radius:16px;overflow:hidden;display:flex;flex-direction:column}
+.mem img{width:100%;aspect-ratio:4/3;object-fit:cover;display:block;background:var(--forest2)}
+.mem .in{padding:12px 14px 14px;display:flex;flex-direction:column;gap:6px;flex:1}
+.mem h3{font-size:22px}
+.mem p{margin:0;color:var(--soft);font-size:14px}
+.mem .actions{margin:auto 0 0;padding-top:6px}
+.intro{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:18px;margin-bottom:24px}
+.intro ol{margin:8px 0 0;padding-left:22px}
+form{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:18px;margin-bottom:32px;display:grid;gap:14px}
+label.f{display:grid;gap:4px;font-weight:600}
+input[type=text],textarea{font:16px Inter,sans-serif;padding:10px 12px;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--ink);width:100%}
+textarea{min-height:120px;resize:vertical}
+.anchorBox{position:relative;max-width:560px;cursor:crosshair;border-radius:12px;overflow:hidden;background:var(--forest2)}
+.anchorBox img{display:block;width:100%}
+.anchorBox .dot{position:absolute;width:22px;height:22px;margin:-11px 0 0 -11px;border-radius:50%;background:var(--acc);box-shadow:0 0 0 5px #fff9;pointer-events:none}
+.thumbs{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:10px}
+.thumb{position:relative;border:1px solid var(--line);border-radius:12px;overflow:hidden;background:var(--bg);font-size:13px}
+.thumb img{width:100%;aspect-ratio:1;object-fit:cover;display:block}
+.thumb .q{padding:6px 8px}
+.thumb .q b{display:block}
+.thumb .x{position:absolute;top:6px;right:6px;width:36px;height:36px;border-radius:50%;border:0;background:#000a;color:#fff;font-size:18px;cursor:pointer}
+.thumb .main{position:absolute;top:6px;left:6px;background:var(--acc);color:var(--acc-ink);font-weight:600;border-radius:999px;padding:2px 8px}
+.thumb button.mk{width:100%;border:0;border-top:1px solid var(--line);background:none;color:var(--ink);min-height:36px;cursor:pointer;font:600 13px Inter,sans-serif}
+.good{color:light-dark(#1d7a45,#7fd6a0)}.mid{color:light-dark(#9a6a00,#f0c15a)}.bad{color:light-dark(#b3203d,#ff8aa0)}
+.err{color:light-dark(#b3203d,#ff8aa0);font-weight:600;margin:0}
+/* Feuille d'histoire */
+.sheet{position:fixed;inset:0;background:#0009;display:flex;align-items:flex-end;justify-content:center;z-index:20}
+.sheet>div{background:var(--card);width:100%;max-width:760px;max-height:88vh;overflow:auto;border-radius:22px 22px 0 0;padding:22px 18px 28px}
+.sheet h2{font-size:clamp(28px,6vw,42px);margin-bottom:4px}
+.story{white-space:pre-wrap;font-size:18px;line-height:1.6;margin:14px 0}
+.tl{display:flex;gap:12px;overflow-x:auto;scroll-snap-type:x mandatory;padding-bottom:8px}
+.tl figure{margin:0;flex:0 0 150px;scroll-snap-align:start}
+.tl img{width:150px;height:150px;object-fit:cover;border-radius:12px;display:block}
+.tl figcaption{font-size:13px;color:var(--soft);margin-top:4px}
+.clue{background:var(--forest);color:#eef6ef;border-radius:14px;padding:14px 16px;margin:16px 0}
+.clue b{color:#ffb3c2}
+.toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:12px 18px;border-radius:14px;max-width:min(92vw,520px);z-index:30;font-weight:600;box-shadow:0 8px 30px #0005}
+[hidden]{display:none!important}
+</style>
+</head>
+<body>
+<header class="top"><div class="wrap">
+  <h1>Mémoire des lieux</h1>
+  <nav><a href="#explorer" id="tabE">Explorer</a><a href="#souvenirs" id="tabS">Souvenirs <span class="count" id="count">0</span></a></nav>
+</div></header>
+
+<main>
+<section id="vExplorer">
+  <div class="stagebg"><div class="stage" id="stage">
+    <video id="cam" playsinline muted hidden></video>
+    <img id="still" alt="Vue analysée" hidden>
+    <div id="ghostWrap" hidden><img id="ghost" alt=""></div>
+    <svg id="quad" style="display:none"><polygon id="poly"/></svg>
+    <button id="pin" class="pin" hidden aria-label="Raconter l'histoire de ce lieu"><span class="dot"></span><span class="lab"><span id="pinLabel"></span><small>Touchez pour l'histoire</small></span></button>
+    <div id="empty" class="empty"><div>
+      <svg viewBox="0 0 260 220" aria-hidden="true">
+        <path d="M95 220 C100 160 92 90 104 20 L156 20 C166 90 160 160 168 220 Z" fill="#5a3b26"/>
+        <path d="M112 40 C116 80 108 120 114 170 M132 30 C128 70 138 110 130 160 M146 50 C150 95 142 135 150 200 M120 120 c8 -6 16 -6 22 2" stroke="#3b2516" stroke-width="5" fill="none" stroke-linecap="round"/>
+        <ellipse cx="131" cy="96" rx="9" ry="13" fill="#3b2516"/>
+        <g stroke="#ff5e7e" stroke-width="6" fill="none" stroke-linecap="round">
+          <path d="M70 40 v-24 h24"/><path d="M190 40 v-24 h-24"/><path d="M70 170 v24 h24"/><path d="M190 170 v24 h-24"/>
+        </g>
+        <circle cx="131" cy="96" r="7" fill="#ff5e7e"/>
+      </svg>
+      <p id="emptyText">Visez un tronc, une porte, un panneau. Si c'est un lieu enregistré, son histoire apparaît dessus.</p>
+    </div></div>
+    <div id="busy" class="busy" hidden>Analyse de la vue…</div>
+  </div></div>
+
+  <div class="bar wrap">
+    <p id="status" role="status">Préparation…</p>
+    <div class="actions">
+      <label class="btn primary" for="shot">Prendre une photo</label>
+      <input id="shot" type="file" accept="image/*" capture="environment" hidden>
+      <button id="liveBtn" class="btn" type="button">Caméra en direct</button>
+    </div>
+    <p id="liveNote" class="note" hidden></p>
+    <div id="result" hidden>
+      <label class="slider">Voir le lieu tel qu'il était <input type="range" id="ghostRange" min="0" max="100" value="35"></label>
+      <div class="actions">
+        <button id="storyBtn" class="btn primary" type="button">Raconter son histoire</button>
+        <button id="addView" class="btn" type="button">Ajouter cette vue à sa mémoire</button>
+      </div>
+      <p class="note">Ajouter des vues au fil du temps aide l'appli à suivre le lieu même s'il change (saisons, branche tombée, peinture refaite).</p>
+    </div>
+    <details id="diag"><summary>Pourquoi ce choix ? Scores de reconnaissance</summary><div id="scores"><p class="note">Pas encore d'analyse.</p></div>
+      <p class="note">Chaque barre compte les repères visuels (nœuds d'écorce, coins, marques) qui se retrouvent au même endroit relatif que sur les photos d'origine. À partir de 15, le lieu est reconnu.</p>
+    </details>
+  </div>
+</section>
+
+<section id="vSouvenirs" hidden>
+  <div class="wrap">
+    <div class="head2"><h2>Vos lieux qui se souviennent</h2><button id="newBtn" class="btn primary" type="button">Nouveau souvenir</button></div>
+    <p id="dbNote" class="err" hidden>Ce navigateur ne garde pas les données : les souvenirs disparaîtront au rechargement.</p>
+
+    <form id="editor" hidden novalidate>
+      <h3 id="edHead" style="font-size:26px">Nouveau souvenir</h3>
+      <label class="f">Nom du lieu <input type="text" id="fTitle" placeholder="Le vieux chêne de la balançoire" autocomplete="off"></label>
+      <label class="f">L'histoire à raconter <textarea id="fStory" placeholder="C'est ici que…"></textarea></label>
+      <label class="f">Indice vers le prochain lieu (chasse au trésor, facultatif) <input type="text" id="fClue" placeholder="Cherche la porte qui grince près du puits." autocomplete="off"></label>
+      <div>
+        <p style="font-weight:600;margin:0 0 6px">Photos du lieu</p>
+        <p class="note" style="margin-top:0">Prenez 3 à 6 photos : une bien cadrée de près sur un détail unique (écorce, nœud, inscription), puis quelques-unes sous d'autres angles et d'un peu plus loin. Le contexte autour aide aussi.</p>
+        <div class="actions">
+          <label class="btn" for="fCam">Prendre une photo</label><input id="fCam" type="file" accept="image/*" capture="environment" hidden>
+          <label class="btn" for="fFiles">Choisir des photos</label><input id="fFiles" type="file" accept="image/*" multiple hidden>
+        </div>
+        <div id="anchorWrap" hidden>
+          <p class="note">Touchez la photo principale à l'endroit exact où l'histoire doit s'accrocher.</p>
+          <div class="anchorBox" id="anchorBox"><img id="anchorImg" alt="Photo principale"><span class="dot" id="anchorDot"></span></div>
+        </div>
+        <div class="thumbs" id="thumbs" style="margin-top:12px"></div>
+      </div>
+      <div>
+        <button id="gpsBtn" class="btn small" type="button">Enregistrer la position ici</button>
+        <p id="gpsInfo" class="note">Facultatif : la position limite la recherche aux souvenirs proches.</p>
+      </div>
+      <p id="edErr" class="err" hidden></p>
+      <div class="actions"><button class="btn primary" type="submit" id="saveBtn">Enregistrer le souvenir</button><button class="btn" type="button" id="cancelBtn">Annuler</button></div>
+    </form>
+
+    <div id="listWrap">
+      <div class="intro" id="intro">
+        <h3 style="font-size:24px">Comment ça marche</h3>
+        <ol>
+          <li>Devant un lieu (un arbre, une porte, un poteau…), créez un souvenir : quelques photos, son histoire, un indice.</li>
+          <li>Plus tard, quelqu'un vise ce lieu avec « Explorer ». L'appli retrouve les mêmes repères visuels et accroche l'histoire dessus.</li>
+          <li>Le curseur « tel qu'il était » superpose l'ancienne photo en perspective, exactement sur le lieu actuel.</li>
+        </ol>
+      </div>
+      <div class="grid" id="list"></div>
+    </div>
+  </div>
+</section>
+</main>
+
+<div id="sheet" class="sheet" hidden><div role="dialog" aria-modal="true" aria-labelledby="sTitle">
+  <h2 id="sTitle"></h2>
+  <p id="sMeta" class="note"></p>
+  <p id="sStory" class="story"></p>
+  <div id="sClue" class="clue" hidden><b>Indice suivant</b><br><span id="sClueText"></span></div>
+  <h3 style="font-size:20px;margin:18px 0 8px">Ce lieu à travers le temps</h3>
+  <div class="tl" id="sTl"></div>
+  <div class="actions" style="margin-top:16px"><button id="speakBtn" class="btn primary" type="button">Lire à voix haute</button><button id="closeSheet" class="btn" type="button">Fermer</button></div>
+</div></div>
+<div id="toast" class="toast" hidden role="status"></div>
+
+<script src="engine.js"></script>
+<script src="app.js"></script>
+<script type="module">const h=self.claude?.hot,$=i=>document.getElementById(i),v=e=>/checkbox|radio/.test(e.type)?e.checked:e.value,was={},t={},L=new Promise(r=>addEventListener('DOMContentLoaded',r)).then(()=>document.querySelectorAll('input,textarea,select').forEach(e=>{if(/^[cr]|-o/.test(e.type)||!/[^a-z](file|select-m.*|pass(wd|words?|code|phrase|port)?|pwd|[a-z]*(secret|token)|(api|private)[\W_]*keys?|cc(n.*)?|(credit|debit)?card(n.*)?|cv[vc]|security[\W_]*(code|num.*)|ssn|iban|pin(code)?|t?otp|(account|routing)[\W_]*n(um(ber)?|o)|one-time)[^a-z]/i.test(['',e.type,e.id,e.name,e.autocomplete,e.ariaLabel,e.placeholder,e.labels?.[0]?.textContent,''].join().replace(/[A-Z]+/g,c=>' '+c)))was[e.id]=v(e)}));let n=0;for(const x of['keydown','pointerdown'])addEventListener(x,e=>e.isTrusted&&(n=0),true);addEventListener('input',e=>{t[e.target.id]=1;h?.snapshot(()=>({_:Object.keys(t).filter(i=>i in was&&$(i)).map(i=>[i,was[i],v($(i))]),n:n+1}))},true);h?.ready(async d=>{await L;if((n=d.n|0)<9)d._?.forEach(([i,a,b])=>{const e=$(i),c=e&&v(e);if(e&&was[i]===a&&c!==b)if(b===!!b)e.click();else if(e.value=b,e.value!==b)e.value=c;else for(const x of['input','change'])e.dispatchEvent(new Event(x,{bubbles:true}))})})</script>
+</body>
+</html>
